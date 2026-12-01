@@ -3,7 +3,6 @@
 Galeria privada para as imagens geradas pelo **Anima** (app local em Electron). O acervo fica no
 servidor, protegido por login, e é alimentado por um painel de sincronização que roda no seu PC.
 
-- Produção: https://wsengenhariadigital.com.br/anima (instalação em subpasta `/anima`)
 - Modelo: uma galeria por instalação, com usuário administrador único (sem cadastro público).
 
 --- 
@@ -23,7 +22,6 @@ servidor, protegido por login, e é alimentado por um painel de sincronização 
 | `sync/` | Painel local que envia o histórico para o servidor | Electron 32, TypeScript |
 | `shared/` | Taxonomia de tags bilingue usada pelo frontend e pelo backend | JSON |
 | `tools/` | Publicação e utilitários (`deploy.ps1`) | PowerShell |
-| `.bat` (raiz) | Atalhos: `iniciar.bat`, `painel.bat`, `publicar.bat` | Batch |
 
 O build do frontend **não** é servido por `app/`: o Vite compila direto para `server/public/`,
 que é o único webroot.
@@ -42,23 +40,6 @@ Se o `php.exe` não estiver no `PATH`, defina uma vez:
 ```powershell
 setx ANIMA_PHP "C:\xampp\php\php.exe"
 ```
-
----
-
-## Rodando localmente
-
-```bat
-iniciar.bat          :: usa o build que já está em server\public
-iniciar.bat build    :: roda o build do frontend antes de subir
-iniciar.bat dev      :: Vite com hot reload (5173) + API PHP (8080)
-iniciar.bat sync     :: abre também o painel de sincronização
-iniciar.bat setup    :: aplica o schema e cria o usuário admin
-```
-
-No primeiro uso, `iniciar.bat` cria `server/.env` a partir de `server/.env.example`,
-abre no bloco de notas e espera você preencher `DB_*`.
-
-Modo manual, se preferir:
 
 ```powershell
 cd app; npm install; npm run dev        # http://localhost:5173 (proxy /api e /media -> 8080)
@@ -138,8 +119,7 @@ painel.bat
 
 ## Publicação (deploy)
 
-A publicação está dividida em duas partes, sob a URL oficial
-👉 **`https://wsengenhariadigital.com.br/anima/`**:
+A publicação está dividida em duas partes:
 
 | O quê | Comando | Onde roda |
 |---|---|---|
@@ -154,7 +134,7 @@ A publicação está dividida em duas partes, sob a URL oficial
 > ⚠️ Não faça `wrangler deploy` manual: quem publica o frontend é o Workers
 > Builds a cada push no `main`. O deploy de backend/PHP continua só via FTPS.
 
-### Como publicar o backend (FTPS)
+### Como publicar o backend (FTPS) (necessário configuração da VPS para publicação na web)
 
 Pelo atalho no Windows:
 ```bat
@@ -208,14 +188,6 @@ npm run deploy
 - Nomes de tabelas, rotas e variáveis em inglês; textos de tela em português.
 - Sem framework no backend: `Router`, `Http`, `Db`, `Auth`, `Media` são classes pequenas e
   explícitas em `server/app/`.
-
----
-
-## Documentação complementar
-
-O passo a passo de migração para outra hospedagem (checklist de campos, backup do banco,
-transferência de mídia e testes de aceite) fica em `MIGRAR-HOSPEDAGEM.md` — arquivo local,
-mantido **fora do Git** por descrever servidor, banco e caminhos internos.
 
 ---
 
