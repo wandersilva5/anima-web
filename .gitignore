@@ -22,7 +22,11 @@ server/public/index.html
 MIGRAR-HOSPEDAGEM.md
 hospedagem_gratis.md
 PENDENCIAS.md
-hospedagem_gratis.md
+deploy_backend.ps1
+publicar.bat
+worker.js
+wrangler.toml
+
 
 # metadados da IDE
 .qoder/

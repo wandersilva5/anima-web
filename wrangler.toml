@@ -1,5 +1,5 @@
 # ==============================================================================
-# Worker da Galeria Anima -> https://wsengenhariadigital.com.br/anima/
+# Worker da Galeria Anima ->
 #
 # Arquitetura (regra atual do projeto, sobrescreve a antiga "so proxy/DNS"):
 #
@@ -24,7 +24,7 @@ compatibility_date = "2026-11-17"
 # A raiz do dominio NAO e interceptada: continua indo para a origem.
 routes = [
   { pattern = "wsengenhariadigital.com.br/anima/*", zone_name = "wsengenhariadigital.com.br" },
-  { pattern = "wsengenhariadigital.com.br/anima", zone_name = "wsengenhariadigital.com.br" }
+  { pattern = "wsengenhariadigital.com.br/anima", zone_name = "wsengenhariadigital.com.br" },
 ]
 
 [assets]
