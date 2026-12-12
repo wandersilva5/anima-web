@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError } from '../lib/api';
+import { VERSION } from '../lib/version';
 import { Icon } from '../components/Icon';
 
 export default function Login() {
@@ -47,7 +48,10 @@ export default function Login() {
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/15 text-accent-soft">
             <Icon name="lock" className="h-6 w-6" />
           </span>
-          <h1 className="text-xl font-semibold tracking-tight">Galeria Anima V2</h1>
+          <h1 className="text-xl font-semibold tracking-tight">
+            Galeria Anima V2{' '}
+            <span className="align-middle text-[11px] font-normal text-zinc-500">v{VERSION}</span>
+          </h1>
           <p className="text-[13px] text-zinc-500">Acesso privado. Entre com sua conta de administrador.</p>
         </div>
 

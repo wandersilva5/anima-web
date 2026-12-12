@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { VERSION } from '../lib/version';
 import { Icon } from './Icon';
 
 const tabs = [
@@ -28,7 +29,8 @@ export default function AppShell() {
               <Icon name="image" className="h-4.5 w-4.5" />
             </span>
             <span className="text-[15px] font-semibold tracking-tight">
-              Galeria Anima V2
+              Galeria Anima V2{' '}
+              <span className="text-[10px] font-normal text-zinc-500">v{VERSION}</span>
             </span>
           </Link>
 
