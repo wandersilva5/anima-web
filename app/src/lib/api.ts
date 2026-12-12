@@ -52,11 +52,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
   }
 
+  // Protecao anti-robot do WAF devolve HTML com 200 em vez de JSON. Sem este
+  // check a funcao devolvia null, o login "passava" sem erro e o guard mandava
+  // o usuario de volta para a tela de login (o bug do celular).
+  if (response.ok && text && data === null) {
+    throw new ApiError(
+      'invalid_response',
+      'O servidor devolveu uma resposta inesperada (protecao anti-robot). Recarregue a pagina e tente de novo.',
+      response.status,
+    );
+  }
+
   if (!response.ok) {
     const payload = (data ?? {}) as { error?: { code?: string; message?: string } };
     throw new ApiError(
       payload.error?.code ?? `http_${response.status}`,
-      payload.error?.message ?? 'Falha na requisicao.',
+      payload.error?.message ?? (data === null ? 'Resposta inesperada do servidor.' : 'Falha na requisicao.'),
       response.status,
     );
   }

@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { api, setCsrf } from '../lib/api';
+import { api, ApiError, setCsrf } from '../lib/api';
 import type { Me } from '../lib/types';
 
 interface AuthState {
   me: Me | null;
   loading: boolean;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<Me | null>;
   logout: () => Promise<void>;
 }
 
@@ -17,20 +17,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<Me | null> => {
     try {
       const data = await api.me();
       setCsrf(data.csrf);
       setMe(data);
-    } catch {
+      return data;
+    } catch (err) {
       setMe(null);
+      // 401 = sessao expirada: apenas "desloga". Qualquer outra falha (WAF,
+      // rede, servidor fora) NAO pode virar "deslogado" silencioso: propaga
+      // para a tela mostrar o motivo em vez de voltar para o login sem erro.
+      if (!(err instanceof ApiError) || err.status !== 401) throw err;
+      return null;
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void refresh().catch(() => undefined);
   }, [refresh]);
 
   const logout = useCallback(async () => {

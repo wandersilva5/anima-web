@@ -25,7 +25,13 @@ export default function Login() {
     setLoading(true);
     try {
       await api.login(username.trim(), password);
-      await refresh();
+      const sessao = await refresh();
+      if (!sessao) {
+        // Login aceito, mas o navegador nao guardou a sessao (cookie bloqueado
+        // ou apagado). Sem este aviso o usuario voltaria para a tela sem erro.
+        setError('Login aceito, mas a sessao nao foi mantida neste aparelho. Libere os cookies do navegador e tente novamente.');
+        return;
+      }
       navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Nao foi possivel entrar. Tente novamente.');
