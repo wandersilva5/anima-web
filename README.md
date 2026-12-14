@@ -79,7 +79,7 @@ Tudo trafega JSON em `/api`, exceto as mídias.
 |---|---|---|
 | Saúde | `GET /api/health` | pública |
 | Sessão | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/admin/password` | login é público; o resto exige sessão |
-| Acervo | `GET /api/images`, `GET /api/images/{uuid}`, `POST /api/images/{uuid}/favorite`, `POST /api/images/{uuid}/delete`, `POST /api/images/{uuid}/rotate` | sessão |
+| Acervo | `GET /api/images`, `GET /api/images/{uuid}`, `POST /api/images/{uuid}/favorite`, `POST /api/images/{uuid}/delete`, `POST /api/images/{uuid}/rotate`, `POST /api/images/{uuid}/crop` | sessão |
 | Filtros | `GET /api/facets`, `GET /api/dictionary`, `GET /api/search/tags`, `GET /api/stats` | sessão |
 | Lixeira | `GET /api/admin/trash`, `POST /api/admin/images/{uuid}/restore` | sessão |
 | Sincronização | `POST /api/sync/plan`, `POST /api/sync/upload`, `GET /api/sync/stats`, `GET /api/sync/ping`, `GET /api/sync/deletions`, `POST /api/sync/deletions/{id}/ack` | Bearer token |
@@ -97,6 +97,11 @@ endereço muda e nem o cache do navegador nem o service worker continuam mostran
 
 `POST /api/images/{uuid}/rotate` (`{"direction":"cw"|"ccw"}`) gira o **original** em 90 graus,
 regenera `display` e `thumb` e atualiza largura/altura no banco.
+
+`POST /api/images/{uuid}/crop` (`{"ratio":"3:4"|"9:16"|"4:3"|"16:9"}`) recorta o **original** no
+centro para a proporção pedida (maior retângulo com essa proporção que cabe na imagem — de um 1:1
+sai, por exemplo, 16:9 ou 9:16), regenera `display` e `thumb` e atualiza largura/altura no banco.
+Assim como a rotação, a operação reescreve o arquivo no servidor.
 
 ---
 

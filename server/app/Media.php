@@ -108,6 +108,81 @@ final class Media
     }
 
     /**
+     * Recorta o arquivo no centro para a proporcao pedida (largura/altura).
+     * O arquivo e reescrito no mesmo caminho, igual a rotacao: a original em
+     * resolucao completa continua apenas no PC de origem.
+     *
+     * @param float $ratio Largura dividida pela altura (ex.: 16/9).
+     * @return array{width:int,height:int}
+     */
+    public static function cropFile(string $relative, float $ratio): array
+    {
+        if ($ratio <= 0) {
+            throw new RuntimeException('Proporcao de recorte invalida.');
+        }
+
+        $path = self::absolute($relative);
+        if (!is_file($path)) {
+            throw new RuntimeException('Arquivo original nao encontrado.');
+        }
+
+        $info = @getimagesize($path);
+        if ($info === false) {
+            throw new RuntimeException('Arquivo de imagem invalido.');
+        }
+        $type = (int) $info[2];
+        $width = (int) $info[0];
+        $height = (int) $info[1];
+
+        $image = self::load($path, $type);
+        if ($image === null) {
+            throw new RuntimeException('Formato de imagem nao suportado pelo GD.');
+        }
+
+        // Maior retangulo centrado que cabe na imagem com a proporcao alvo:
+        // de um quadrado 1:1 sai, por exemplo, 16:9 (faixa horizontal) ou
+        // 9:16 (faixa vertical), sem ampliar nada.
+        if ($width / $height > $ratio) {
+            $cropH = $height;
+            $cropW = max(1, (int) round($height * $ratio));
+        } else {
+            $cropW = $width;
+            $cropH = max(1, (int) round($width / $ratio));
+        }
+        $x = (int) floor(($width - $cropW) / 2);
+        $y = (int) floor(($height - $cropH) / 2);
+
+        // Canvas transparente + imagecopy: preserva alfa do PNG como no resize().
+        $cropped = imagecreatetruecolor($cropW, $cropH);
+        imagealphablending($cropped, false);
+        imagesavealpha($cropped, true);
+        $transparent = imagecolorallocatealpha($cropped, 0, 0, 0, 127);
+        imagefilledrectangle($cropped, 0, 0, $cropW, $cropH, $transparent);
+        imagecopy($cropped, $image, 0, 0, $x, $y, $cropW, $cropH);
+        imagedestroy($image);
+
+        $written = match ($type) {
+            IMAGETYPE_PNG => imagepng($cropped, $path, 6),
+            IMAGETYPE_JPEG => imagejpeg($cropped, $path, 92),
+            IMAGETYPE_WEBP => function_exists('imagewebp') ? imagewebp($cropped, $path, 92) : false,
+            default => false,
+        };
+
+        $outWidth = imagesx($cropped);
+        $outHeight = imagesy($cropped);
+        imagedestroy($cropped);
+
+        if (!$written) {
+            throw new RuntimeException('Falha ao gravar a imagem recortada.');
+        }
+
+        @chmod($path, 0644);
+        clearstatcache(true, $path);
+
+        return ['width' => $outWidth, 'height' => $outHeight];
+    }
+
+    /**
      * Grava o master ja otimizado: redimensiona para MASTER_MAX e regrava em
      * WebP (fallback JPEG/PNG quando o GD nao tem WebP). WebP ja dentro do
      * limite e arquivado sem reencode. Retorna o caminho relativo final.

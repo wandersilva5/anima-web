@@ -512,6 +512,60 @@ final class Images
         ];
     }
 
+    // -------------------------------------------------------------- recorte
+
+    /** Proporcoes de recorte aceitas pela API (largura:altura). */
+    public const CROP_RATIOS = ['3:4', '9:16', '4:3', '16:9'];
+
+    /**
+     * Recorta a imagem no centro para uma das proporcoes suportadas, regenera
+     * as derivadas e atualiza as dimensoes no banco.
+     *
+     * @return array<string,mixed>
+     */
+    public static function crop(string $uuid, string $ratio): array
+    {
+        if (!in_array($ratio, self::CROP_RATIOS, true)) {
+            Http::error('invalid_ratio', 'Proporcao invalida. Use 3:4, 9:16, 4:3 ou 16:9.', 400);
+        }
+
+        [$num, $den] = array_map('intval', explode(':', $ratio));
+        $row = Db::one(
+            'SELECT id, path_orig FROM images WHERE uuid = ? LIMIT 1',
+            [$uuid]
+        );
+        if ($row === null) {
+            Http::error('not_found', 'Imagem nao encontrada.', 404);
+        }
+
+        $dims = Media::cropFile($row['path_orig'], $num / $den);
+
+        // As derivadas mantem o nome (hash do arquivo recebido) e sao reescritas
+        // a partir do original ja recortado, igual a rotacao.
+        $sha = pathinfo((string) $row['path_orig'], PATHINFO_FILENAME);
+        $derived = Media::derive($row['path_orig'], $sha);
+
+        $bytes = (int) @filesize(Media::absolute($row['path_orig']));
+        Db::run(
+            'UPDATE images SET width = ?, height = ?, bytes = ?, path_disp = ?, path_thumb = ?, updated_at = NOW()
+              WHERE id = ?',
+            [$dims['width'], $dims['height'], $bytes, $derived['disp'], $derived['thumb'], $row['id']]
+        );
+
+        app_log('info', 'Imagem recortada', ['uuid' => $uuid, 'proporcao' => $ratio]);
+
+        return [
+            'uuid' => $uuid,
+            'width' => $dims['width'],
+            'height' => $dims['height'],
+            'urls' => [
+                'orig' => Media::versionedUrl($row['path_orig']),
+                'display' => Media::versionedUrl($derived['disp']),
+                'thumb' => Media::versionedUrl($derived['thumb']),
+            ],
+        ];
+    }
+
     // --------------------------------------------------------------- lixeira
 
     public static function trashList(): array

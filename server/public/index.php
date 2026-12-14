@@ -183,6 +183,19 @@ $router->add('POST', '#^/api/images/(?P<uuid>[0-9a-fA-F-]{36})/rotate$#', static
     }
 });
 
+// Recorta no centro para a proporcao pedida: ratio = 3:4, 9:16, 4:3 ou 16:9.
+$router->add('POST', '#^/api/images/(?P<uuid>[0-9a-fA-F-]{36})/crop$#', static function (array $params): void {
+    Auth::requireCsrf();
+    $body = Http::jsonBody();
+    $ratio = (string) ($body['ratio'] ?? '');
+    try {
+        Http::json(Images::crop($params['uuid'], $ratio));
+    } catch (RuntimeException $error) {
+        app_log('error', 'Falha ao recortar imagem', ['uuid' => $params['uuid'], 'erro' => $error->getMessage()]);
+        Http::error('crop_failed', $error->getMessage(), 500);
+    }
+});
+
 $router->add('GET', '#^/api/facets$#', static function (): void {
     Auth::requireUser();
     Http::json(Images::facets(Images::filtersFromRequest()));

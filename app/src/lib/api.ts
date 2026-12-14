@@ -122,6 +122,12 @@ export const api = {
       { method: 'POST', body: jsonBody({ direction }) },
     ),
 
+  crop: (uuid: string, ratio: string) =>
+    request<{ uuid: string; width: number; height: number; urls: { orig: string; display: string; thumb: string } }>(
+      `/api/images/${uuid}/crop`,
+      { method: 'POST', body: jsonBody({ ratio }) },
+    ),
+
   trash: () => request<{ items: TrashItem[]; pending_local: number }>('/api/admin/trash'),
 
   restore: (uuid: string) =>

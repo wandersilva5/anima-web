@@ -11,6 +11,9 @@ import type { ImageDetail } from '../lib/types';
 /** Mesmo limite padrao usado pelo grid em /api/images. */
 const PAGE_SIZE = 48;
 
+/** Proporcoes de recorte oferecidas no visor (largura:altura). */
+const CROP_RATIOS = ['3:4', '9:16', '4:3', '16:9'] as const;
+
 export default function Viewer() {
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
@@ -26,6 +29,7 @@ export default function Viewer() {
   const [detail, setDetail] = useState<ImageDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [metaOpen, setMetaOpen] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chrome, setChrome] = useState(true);
@@ -37,6 +41,7 @@ export default function Viewer() {
       const search = new URLSearchParams();
       if (query) search.set('s', query);
       setMetaOpen(false);
+      setCropOpen(false);
       setConfirming(false);
       navigate({ pathname: `/i/${target}`, search: search.toString() }, { replace: true });
     },
@@ -58,6 +63,7 @@ export default function Viewer() {
     let alive = true;
     setError(null);
     setConfirming(false);
+    setCropOpen(false);
 
     const cached = cache.current.get(uuid);
     setDetail(cached ?? null);
@@ -142,6 +148,33 @@ export default function Viewer() {
     [busy, detail],
   );
 
+  // Recorta a imagem no servidor para a proporcao escolhida e troca as URLs,
+  // do mesmo jeito que a rotacao.
+  const cropImage = useCallback(
+    async (ratio: string) => {
+      if (!detail || busy) return;
+      setBusy(true);
+      setCropOpen(false);
+      setError(null);
+      try {
+        const result = await api.crop(detail.uuid, ratio);
+        const updated: ImageDetail = {
+          ...detail,
+          width: result.width,
+          height: result.height,
+          urls: result.urls,
+        };
+        cache.current.set(detail.uuid, updated);
+        setDetail(updated);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Nao foi possivel recortar a imagem.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, detail],
+  );
+
   const askDelete = () => {
     if (!detail || busy) return;
     if (!confirming) {
@@ -202,6 +235,7 @@ export default function Viewer() {
         go(detail.neighbors.next);
       } else if (event.key === 'Escape') {
         if (metaOpen) setMetaOpen(false);
+        else if (cropOpen) setCropOpen(false);
         else back();
       } else if (event.key === 'm' || event.key === 'M') {
         setMetaOpen((value) => !value);
@@ -213,7 +247,7 @@ export default function Viewer() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [back, detail, go, metaOpen, rotateImage]);
+  }, [back, cropOpen, detail, go, metaOpen, rotateImage]);
 
   return (
     <div className="fixed inset-0 flex flex-col bg-ink-950">
@@ -242,6 +276,16 @@ export default function Viewer() {
               <div className="h-9 w-9 animate-spin rounded-full border-2 border-ink-600 border-t-accent" />
             )}
           </div>
+        )}
+
+        {/* Fecha o menu de recorte ao tocar fora dele (o chrome fica por cima). */}
+        {cropOpen && detail && (
+          <button
+            type="button"
+            aria-label="Fechar opcoes de recorte"
+            className="absolute inset-0 z-20 cursor-default"
+            onClick={() => setCropOpen(false)}
+          />
         )}
 
         {chrome && (
@@ -290,8 +334,39 @@ export default function Viewer() {
                 <Icon name="rotate" className="h-5 w-5" />
               </button>
 
-              <span className="truncate text-[11px] text-white/50">{detail?.model ?? ''}</span>
+              <button
+                type="button"
+                onClick={() => setCropOpen((value) => !value)}
+                disabled={busy}
+                aria-expanded={cropOpen}
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-white active:bg-black/60 disabled:opacity-40 ${
+                  cropOpen ? 'bg-accent' : 'bg-black/40'
+                }`}
+                aria-label="Recortar imagem"
+                title="Recortar imagem"
+              >
+                <Icon name="crop" className="h-5 w-5" />
+              </button>
+
+              <span className="min-w-0 truncate text-[11px] text-white/50">{detail?.model ?? ''}</span>
             </div>
+
+            {cropOpen && detail && (
+              <div className="pointer-events-auto mx-2 mb-1 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/70 px-3 py-2 backdrop-blur">
+                <span className="text-[11px] text-white/60">Recortar</span>
+                {CROP_RATIOS.map((ratio) => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    onClick={() => void cropImage(ratio)}
+                    disabled={busy}
+                    className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[12px] font-medium text-white active:bg-white/25 disabled:opacity-40"
+                  >
+                    {ratio}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
