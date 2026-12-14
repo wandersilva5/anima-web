@@ -98,9 +98,12 @@ endereço muda e nem o cache do navegador nem o service worker continuam mostran
 `POST /api/images/{uuid}/rotate` (`{"direction":"cw"|"ccw"}`) gira o **original** em 90 graus,
 regenera `display` e `thumb` e atualiza largura/altura no banco.
 
-`POST /api/images/{uuid}/crop` (`{"ratio":"3:4"|"9:16"|"4:3"|"16:9"}`) recorta o **original** no
-centro para a proporção pedida (maior retângulo com essa proporção que cabe na imagem — de um 1:1
-sai, por exemplo, 16:9 ou 9:16), regenera `display` e `thumb` e atualiza largura/altura no banco.
+`POST /api/images/{uuid}/crop` (`{"ratio":"3:4"|"9:16"|"4:3"|"16:9"}`) recorta o **original** para a
+proporção pedida, regenera `display` e `thumb` e atualiza largura/altura no banco. Sem mais nada no
+corpo, o corte sai **centralizado** (maior retângulo com essa proporção que cabe na imagem — de um 1:1
+sai, por exemplo, 16:9 ou 9:16). O visor envia também `"rect":{"x","y","width","height"}` em pixels do
+arquivo original para cortar exatamente a área escolhida no editor de recorte; o servidor valida limites
+e proporção (fora da imagem ou com razão diferente da pedida em mais de 2% devolve `400 invalid_rect`).
 Assim como a rotação, a operação reescreve o arquivo no servidor.
 
 ---

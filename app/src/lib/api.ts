@@ -122,10 +122,16 @@ export const api = {
       { method: 'POST', body: jsonBody({ direction }) },
     ),
 
-  crop: (uuid: string, ratio: string) =>
+  // rect (x/y/width/height em pixels do arquivo original) opcional: sem ele o
+  // servidor corta no centro; com ele usa a area escolhida no editor do visor.
+  crop: (
+    uuid: string,
+    ratio: string,
+    rect?: { x: number; y: number; width: number; height: number },
+  ) =>
     request<{ uuid: string; width: number; height: number; urls: { orig: string; display: string; thumb: string } }>(
       `/api/images/${uuid}/crop`,
-      { method: 'POST', body: jsonBody({ ratio }) },
+      { method: 'POST', body: jsonBody(rect ? { ratio, rect } : { ratio }) },
     ),
 
   trash: () => request<{ items: TrashItem[]; pending_local: number }>('/api/admin/trash'),

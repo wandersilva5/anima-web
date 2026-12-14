@@ -183,13 +183,24 @@ $router->add('POST', '#^/api/images/(?P<uuid>[0-9a-fA-F-]{36})/rotate$#', static
     }
 });
 
-// Recorta no centro para a proporcao pedida: ratio = 3:4, 9:16, 4:3 ou 16:9.
+// Recorta para a proporcao pedida: ratio = 3:4, 9:16, 4:3 ou 16:9.
+// rect = {x,y,width,height} em pixels da original (opcional: sem ele, corta no centro).
 $router->add('POST', '#^/api/images/(?P<uuid>[0-9a-fA-F-]{36})/crop$#', static function (array $params): void {
     Auth::requireCsrf();
     $body = Http::jsonBody();
     $ratio = (string) ($body['ratio'] ?? '');
+    $rect = null;
+    if (array_key_exists('rect', $body)) {
+        if (!is_array($body['rect'])) {
+            Http::error('invalid_rect', 'Recorte invalido: rect deve ser um objeto com x, y, width e height.', 400);
+        }
+        $rect = $body['rect'];
+    }
     try {
-        Http::json(Images::crop($params['uuid'], $ratio));
+        Http::json(Images::crop($params['uuid'], $ratio, $rect));
+    } catch (InvalidArgumentException $error) {
+        // Retangulo enviado pelo visor nao bate com a imagem: culpa do cliente.
+        Http::error('invalid_rect', $error->getMessage(), 400);
     } catch (RuntimeException $error) {
         app_log('error', 'Falha ao recortar imagem', ['uuid' => $params['uuid'], 'erro' => $error->getMessage()]);
         Http::error('crop_failed', $error->getMessage(), 500);

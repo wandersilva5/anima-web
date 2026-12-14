@@ -108,17 +108,20 @@ final class Media
     }
 
     /**
-     * Recorta o arquivo no centro para a proporcao pedida (largura/altura).
-     * O arquivo e reescrito no mesmo caminho, igual a rotacao: a original em
-     * resolucao completa continua apenas no PC de origem.
+     * Recorta o arquivo para a proporcao pedida (largura/altura).
+     * Sem $rect, recorta no centro (maior retangulo com a proporcao que cabe
+     * na imagem); com $rect, usa exatamente o retangulo informado, em pixels
+     * da imagem original. O arquivo e reescrito no mesmo caminho, igual a
+     * rotacao: a original em resolucao completa continua apenas no PC.
      *
      * @param float $ratio Largura dividida pela altura (ex.: 16/9).
+     * @param array{x:int,y:int,width:int,height:int}|null $rect
      * @return array{width:int,height:int}
      */
-    public static function cropFile(string $relative, float $ratio): array
+    public static function cropFile(string $relative, float $ratio, ?array $rect = null): array
     {
         if ($ratio <= 0) {
-            throw new RuntimeException('Proporcao de recorte invalida.');
+            throw new InvalidArgumentException('Proporcao de recorte invalida.');
         }
 
         $path = self::absolute($relative);
@@ -139,18 +142,37 @@ final class Media
             throw new RuntimeException('Formato de imagem nao suportado pelo GD.');
         }
 
-        // Maior retangulo centrado que cabe na imagem com a proporcao alvo:
-        // de um quadrado 1:1 sai, por exemplo, 16:9 (faixa horizontal) ou
-        // 9:16 (faixa vertical), sem ampliar nada.
-        if ($width / $height > $ratio) {
-            $cropH = $height;
-            $cropW = max(1, (int) round($height * $ratio));
+        if ($rect === null) {
+            // Maior retangulo centrado que cabe na imagem com a proporcao alvo:
+            // de um quadrado 1:1 sai, por exemplo, 16:9 (faixa horizontal) ou
+            // 9:16 (faixa vertical), sem ampliar nada.
+            if ($width / $height > $ratio) {
+                $cropH = $height;
+                $cropW = max(1, (int) round($height * $ratio));
+            } else {
+                $cropW = $width;
+                $cropH = max(1, (int) round($width / $ratio));
+            }
+            $x = (int) floor(($width - $cropW) / 2);
+            $y = (int) floor(($height - $cropH) / 2);
         } else {
-            $cropW = $width;
-            $cropH = max(1, (int) round($width / $ratio));
+            $x = (int) $rect['x'];
+            $y = (int) $rect['y'];
+            $cropW = (int) $rect['width'];
+            $cropH = (int) $rect['height'];
+
+            if ($cropW < 1 || $cropH < 1) {
+                throw new InvalidArgumentException('Recorte invalido: area menor que 1px.');
+            }
+            if ($x < 0 || $y < 0 || $x + $cropW > $width || $y + $cropH > $height) {
+                throw new InvalidArgumentException('Recorte fora dos limites da imagem.');
+            }
+            // Tolerancia para o arredondamento feito pelo navegador ao converter
+            // as coordenadas da tela em pixels da original.
+            if (abs(($cropW / $cropH) - $ratio) > $ratio * 0.02) {
+                throw new InvalidArgumentException('Proporcao do recorte nao confere com a pedida.');
+            }
         }
-        $x = (int) floor(($width - $cropW) / 2);
-        $y = (int) floor(($height - $cropH) / 2);
 
         // Canvas transparente + imagecopy: preserva alfa do PNG como no resize().
         $cropped = imagecreatetruecolor($cropW, $cropH);

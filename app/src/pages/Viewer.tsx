@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import CropEditor, { type CropRect } from '../components/CropEditor';
 import MetadataSheet from '../components/MetadataSheet';
 import SwipeViewer from '../components/SwipeViewer';
 import { api, ApiError } from '../lib/api';
@@ -30,6 +31,8 @@ export default function Viewer() {
   const [error, setError] = useState<string | null>(null);
   const [metaOpen, setMetaOpen] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
+  /** Proporcao sendo ajustada no editor de recorte (null = editor fechado). */
+  const [cropEditing, setCropEditing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chrome, setChrome] = useState(true);
@@ -42,6 +45,7 @@ export default function Viewer() {
       if (query) search.set('s', query);
       setMetaOpen(false);
       setCropOpen(false);
+      setCropEditing(null);
       setConfirming(false);
       navigate({ pathname: `/i/${target}`, search: search.toString() }, { replace: true });
     },
@@ -64,6 +68,7 @@ export default function Viewer() {
     setError(null);
     setConfirming(false);
     setCropOpen(false);
+    setCropEditing(null);
 
     const cached = cache.current.get(uuid);
     setDetail(cached ?? null);
@@ -148,16 +153,16 @@ export default function Viewer() {
     [busy, detail],
   );
 
-  // Recorta a imagem no servidor para a proporcao escolhida e troca as URLs,
-  // do mesmo jeito que a rotacao.
+  // Recorta a imagem no servidor para a area escolhida no editor e troca as
+  // URLs, do mesmo jeito que a rotacao. Em caso de erro o editor fica aberto
+  // para o usuario nao perder o enquadramento montado.
   const cropImage = useCallback(
-    async (ratio: string) => {
-      if (!detail || busy) return;
+    async (rect: CropRect) => {
+      if (!detail || busy || !cropEditing) return;
       setBusy(true);
-      setCropOpen(false);
       setError(null);
       try {
-        const result = await api.crop(detail.uuid, ratio);
+        const result = await api.crop(detail.uuid, cropEditing, rect);
         const updated: ImageDetail = {
           ...detail,
           width: result.width,
@@ -166,13 +171,14 @@ export default function Viewer() {
         };
         cache.current.set(detail.uuid, updated);
         setDetail(updated);
+        setCropEditing(null);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Nao foi possivel recortar a imagem.');
       } finally {
         setBusy(false);
       }
     },
-    [busy, detail],
+    [busy, cropEditing, detail],
   );
 
   const askDelete = () => {
@@ -229,6 +235,12 @@ export default function Viewer() {
       }
       if (!detail) return;
 
+      // Editor de recorte aberto: Escape cancela e as setas nao navegam.
+      if (cropEditing) {
+        if (event.key === 'Escape') setCropEditing(null);
+        return;
+      }
+
       if (event.key === 'ArrowLeft' && detail.neighbors.prev) {
         go(detail.neighbors.prev);
       } else if (event.key === 'ArrowRight' && detail.neighbors.next) {
@@ -247,7 +259,7 @@ export default function Viewer() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [back, cropOpen, detail, go, metaOpen, rotateImage]);
+  }, [back, cropEditing, cropOpen, detail, go, metaOpen, rotateImage]);
 
   return (
     <div className="fixed inset-0 flex flex-col bg-ink-950">
@@ -358,7 +370,11 @@ export default function Viewer() {
                   <button
                     key={ratio}
                     type="button"
-                    onClick={() => void cropImage(ratio)}
+                    onClick={() => {
+                      setCropOpen(false);
+                      setError(null);
+                      setCropEditing(ratio);
+                    }}
                     disabled={busy}
                     className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[12px] font-medium text-white active:bg-white/25 disabled:opacity-40"
                   >
@@ -470,6 +486,24 @@ export default function Viewer() {
           detail={detail}
           onClose={() => setMetaOpen(false)}
           onTagClick={() => setMetaOpen(false)}
+        />
+      )}
+
+      {cropEditing && detail && (
+        <CropEditor
+          key={`${detail.uuid}:${cropEditing}`}
+          src={detail.urls.display}
+          alt={detail.filename}
+          ratio={cropEditing}
+          origWidth={detail.width}
+          origHeight={detail.height}
+          busy={busy}
+          error={error}
+          onCancel={() => {
+            setCropEditing(null);
+            setError(null);
+          }}
+          onApply={(rect) => void cropImage(rect)}
         />
       )}
     </div>

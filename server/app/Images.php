@@ -518,15 +518,28 @@ final class Images
     public const CROP_RATIOS = ['3:4', '9:16', '4:3', '16:9'];
 
     /**
-     * Recorta a imagem no centro para uma das proporcoes suportadas, regenera
-     * as derivadas e atualiza as dimensoes no banco.
+     * Recorta a imagem para uma das proporcoes suportadas, regenera as
+     * derivadas e atualiza as dimensoes no banco. Com $rect (x/y/width/height
+     * em pixels da original) usa a area escolhida pelo usuario no visor;
+     * sem $rect, recorta no centro.
      *
+     * @param array<string,int>|null $rect
      * @return array<string,mixed>
      */
-    public static function crop(string $uuid, string $ratio): array
+    public static function crop(string $uuid, string $ratio, ?array $rect = null): array
     {
         if (!in_array($ratio, self::CROP_RATIOS, true)) {
             Http::error('invalid_ratio', 'Proporcao invalida. Use 3:4, 9:16, 4:3 ou 16:9.', 400);
+        }
+
+        if ($rect !== null) {
+            foreach (['x', 'y', 'width', 'height'] as $key) {
+                $value = $rect[$key] ?? null;
+                if (!is_numeric($value)) {
+                    Http::error('invalid_rect', 'Recorte invalido: x, y, width e height sao obrigatorios.', 400);
+                }
+                $rect[$key] = (int) $value;
+            }
         }
 
         [$num, $den] = array_map('intval', explode(':', $ratio));
@@ -538,7 +551,7 @@ final class Images
             Http::error('not_found', 'Imagem nao encontrada.', 404);
         }
 
-        $dims = Media::cropFile($row['path_orig'], $num / $den);
+        $dims = Media::cropFile($row['path_orig'], $num / $den, $rect);
 
         // As derivadas mantem o nome (hash do arquivo recebido) e sao reescritas
         // a partir do original ja recortado, igual a rotacao.
